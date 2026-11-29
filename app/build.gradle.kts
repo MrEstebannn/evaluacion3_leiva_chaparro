@@ -14,6 +14,8 @@ android {
         applicationId = "com.example.evaluacion1"
         minSdk = 25
         targetSdk = 37
+        val ticketsUrl = providers.gradleProperty("ticketsUrl").orElse("http://127.0.0.1:8080/").get()
+        buildConfigField("String", "TICKETS_URL", "\"" + ticketsUrl + "\"")
         versionCode = 1
         versionName = "1.0"
 
@@ -22,6 +24,7 @@ android {
 
     buildTypes {
         release {
+            proguardFiles("ticket-wire.pro")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -33,11 +36,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
 
 dependencies {
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

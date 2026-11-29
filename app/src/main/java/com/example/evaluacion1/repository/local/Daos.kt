@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TicketDao {
+    @Query("DELETE FROM tickets WHERE id = :id")
+    suspend fun remove(id: String)
+
     @Query("SELECT * FROM tickets ORDER BY updatedAt DESC")
     fun observeAll(): Flow<List<TicketEntity>>
 
@@ -32,6 +35,9 @@ interface TicketDao {
 
 @Dao
 interface CommentDao {
+    @Query("DELETE FROM comments WHERE ticketId = :id")
+    suspend fun remove(id: String)
+
     @Query("SELECT * FROM comments WHERE ticketId = :ticketId ORDER BY createdAt ASC, id ASC")
     fun observeForTicket(ticketId: String): Flow<List<CommentEntity>>
 
@@ -41,6 +47,9 @@ interface CommentDao {
 
 @Dao
 interface HistoryDao {
+    @Query("DELETE FROM history WHERE ticketId = :id")
+    suspend fun remove(id: String)
+
     @Query("SELECT * FROM history WHERE ticketId = :ticketId ORDER BY createdAt DESC, id DESC")
     fun observeForTicket(ticketId: String): Flow<List<HistoryEntity>>
 

@@ -59,6 +59,7 @@ fun AppError.message(): String = when (this) {
     AppError.PERMISSION_DENIED -> "No tienes permisos para esta acción"
     AppError.NOT_FOUND -> "No se encontró el registro"
     AppError.INVALID_TRANSITION -> "Ese cambio de estado no está permitido"
+    AppError.SERVICE_UNAVAILABLE -> "No se pudo conectar con el servicio. Revisa la conexión y vuelve a intentar."
     AppError.INVALID_INPUT -> "Revisa los datos ingresados"
 }
 

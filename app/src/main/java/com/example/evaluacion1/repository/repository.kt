@@ -12,9 +12,6 @@ import com.example.evaluacion1.model.Ticket
 import com.example.evaluacion1.model.TicketStatus
 import com.example.evaluacion1.model.User
 import com.example.evaluacion1.repository.local.AppDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
@@ -36,7 +32,8 @@ enum class AppError {
     PERMISSION_DENIED,
     NOT_FOUND,
     INVALID_TRANSITION,
-    INVALID_INPUT
+    INVALID_INPUT,
+    SERVICE_UNAVAILABLE
 }
 
 sealed interface AppResult<out T> {
@@ -441,18 +438,18 @@ class InMemoryCommentRepository(
 
 object RepositoryProvider {
     private lateinit var database: AppDatabase
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val roomTickets: RoomTicketRepository by lazy { RoomTicketRepository(database) }
 
     val auth: AuthRepository by lazy { InMemoryAuthRepository() }
-    val tickets: TicketRepository get() = roomTickets
+    val tickets by lazy {
+        NetworkTicketRepository(database, roomTickets, com.example.evaluacion1.repository.remote.TicketApi.create())
+    }
     val comments: CommentRepository by lazy { RoomCommentRepository(database, roomTickets) }
 
     /** Called once from the Application class, before any screen uses the repositories. */
     fun init(context: Context) {
         if (::database.isInitialized) return
         database = AppDatabase.create(context)
-        appScope.launch { roomTickets.seedIfEmpty() }
     }
 }
