@@ -1,5 +1,9 @@
 package com.example.evaluacion1.ui.tickets
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -265,7 +269,11 @@ private fun HeaderCard(ticket: Ticket) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AnimatedContent(targetState = ticket.status, label = "status") { status ->
+                AnimatedContent(
+                    targetState = ticket.status,
+                    transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) },
+                    label = "status"
+                ) { status ->
                     StatusChip(status)
                 }
                 PriorityChip(ticket.priority)

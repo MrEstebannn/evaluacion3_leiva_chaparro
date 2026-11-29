@@ -1,5 +1,6 @@
 package com.example.evaluacion1.ui.navigation
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -62,10 +63,10 @@ private fun MainNavigation(user: User, onLogout: () -> Unit) {
     NavHost(
         navController = navController,
         startDestination = Screen.Tickets.route,
-        enterTransition = { slideInHorizontally(initialOffsetX = { it / 5 }) + fadeIn() },
-        exitTransition = { fadeOut() },
-        popEnterTransition = { fadeIn() },
-        popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 5 }) + fadeOut() }
+        enterTransition = { slideInHorizontally(tween(180)) { it / 12 } + fadeIn(tween(150)) },
+        exitTransition = { fadeOut(tween(100)) },
+        popEnterTransition = { fadeIn(tween(150)) },
+        popExitTransition = { slideOutHorizontally(tween(160)) { it / 12 } + fadeOut(tween(100)) }
     ) {
         composable(Screen.Tickets.route) {
             TicketListScreen(

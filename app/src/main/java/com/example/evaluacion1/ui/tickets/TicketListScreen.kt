@@ -149,7 +149,7 @@ fun TicketListScreen(
                     TicketCard(
                         ticket = ticket,
                         onClick = { onOpenTicket(ticket.id) },
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
                     )
                 }
             }
