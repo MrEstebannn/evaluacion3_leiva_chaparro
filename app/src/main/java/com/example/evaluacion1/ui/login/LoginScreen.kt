@@ -1,5 +1,9 @@
 package com.example.evaluacion1.ui.login
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.res.painterResource
+import com.example.evaluacion1.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,12 +79,21 @@ fun LoginScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "PanalSuite",
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.login_cat),
+                    contentDescription = null,
+                    modifier = Modifier.size(80.dp)
+                )
+                Text(
+                    text = "PanalSuite",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Text(
                 text = "Gestión móvil de flujos de trabajo",
                 style = MaterialTheme.typography.bodyMedium,
