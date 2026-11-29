@@ -43,6 +43,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Delete
 import com.example.evaluacion1.model.Role
 import com.example.evaluacion1.model.displayCode
@@ -81,6 +84,7 @@ fun TicketDetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val form = state.form
+    val context = LocalContext.current
 
     var confirmDelete by rememberSaveable(ticketId) { mutableStateOf(false) }
 
@@ -102,6 +106,18 @@ fun TicketDetailScreen(
             TopAppBar(
                 title = { Text(state.ticket?.displayCode() ?: "Solicitud", maxLines = 1) },
                 actions = {
+                    state.ticket?.let { ticket ->
+                        IconButton(onClick = {
+                            val summary = "${ticket.displayCode()} · ${ticket.title}\n${ticket.status.label()} · ${ticket.branch}"
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, summary)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Compartir solicitud"))
+                        }) {
+                            Icon(Icons.Default.Share, contentDescription = "Compartir resumen")
+                        }
+                    }
                     if (state.ticket != null && user.role == Role.ADMIN) {
                         IconButton(onClick = { confirmDelete = true }, enabled = !form.isBusy) {
                             Icon(Icons.Default.Delete, contentDescription = "Eliminar solicitud")
