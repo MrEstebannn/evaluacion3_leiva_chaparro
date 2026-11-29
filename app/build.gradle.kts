@@ -24,7 +24,6 @@ android {
 
     buildTypes {
         release {
-            proguardFiles("ticket-wire.pro")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

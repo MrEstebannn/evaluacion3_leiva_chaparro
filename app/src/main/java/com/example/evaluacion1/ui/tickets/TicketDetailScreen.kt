@@ -40,6 +40,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Delete
+import com.example.evaluacion1.model.Role
+import com.example.evaluacion1.model.displayCode
+import com.example.evaluacion1.viewmodel.DetailMessage
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,9 +82,16 @@ fun TicketDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val form = state.form
 
+    var confirmDelete by rememberSaveable(ticketId) { mutableStateOf(false) }
+
     // Show the feedback first and consume it afterwards (consuming cancels this effect).
     LaunchedEffect(form.message) {
         form.message?.let { message ->
+            if (message == DetailMessage.DELETED) {
+                viewModel.consumeMessage()
+                onBack()
+                return@let
+            }
             snackbarHostState.showSnackbar(message.text())
             viewModel.consumeMessage()
         }
@@ -86,7 +100,14 @@ fun TicketDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(ticketId) },
+                title = { Text(state.ticket?.displayCode() ?: "Solicitud", maxLines = 1) },
+                actions = {
+                    if (state.ticket != null && user.role == Role.ADMIN) {
+                        IconButton(onClick = { confirmDelete = true }, enabled = !form.isBusy) {
+                            Icon(Icons.Default.Delete, contentDescription = "Eliminar solicitud")
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -110,6 +131,18 @@ fun TicketDetailScreen(
                 modifier = Modifier.padding(padding)
             )
         }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("¿Eliminar solicitud?") },
+            text = { Text("Se eliminará la solicitud y su historial.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; viewModel.delete() }) { Text("Eliminar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } }
+        )
     }
 
     form.pendingStatus?.let { status ->

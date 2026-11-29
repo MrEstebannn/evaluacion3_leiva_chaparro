@@ -11,7 +11,11 @@ import com.example.evaluacion1.model.User
 import com.example.evaluacion1.repository.Capability
 import com.example.evaluacion1.repository.Permissions
 import com.example.evaluacion1.repository.RepositoryProvider
-import com.example.evaluacion1.repository.TicketRepository
+import com.example.evaluacion1.repository.SyncedTickets
+import com.example.evaluacion1.repository.AppError
+import com.example.evaluacion1.repository.AppResult
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +42,7 @@ data class TicketListUiState(
 )
 
 class TicketListViewModel(
-    repository: TicketRepository,
+    private val repository: SyncedTickets,
     val user: User
 ) : ViewModel() {
 
@@ -79,6 +83,23 @@ class TicketListViewModel(
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         initialValue = TicketListUiState(canCreate = canCreate, showSummary = showSummary)
     )
+
+    private val _refreshError = MutableStateFlow<AppError?>(null)
+    val refreshError = _refreshError.asStateFlow()
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing = _refreshing.asStateFlow()
+
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
+        viewModelScope.launch {
+            try {
+                _refreshError.value = (repository.refresh(user) as? AppResult.Failure)?.error
+            } finally {
+                _refreshing.value = false
+            }
+        }
+    }
 
     fun onFilterChange(status: TicketStatus?) {
         filter.value = status

@@ -13,6 +13,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.runtime.LaunchedEffect
+import com.example.evaluacion1.ui.components.message
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
@@ -38,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.evaluacion1.model.Ticket
+import com.example.evaluacion1.model.displayCode
 import com.example.evaluacion1.model.TicketStatus
 import com.example.evaluacion1.model.User
 import com.example.evaluacion1.ui.components.PriorityChip
@@ -58,6 +62,10 @@ fun TicketListScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    val refreshError by viewModel.refreshError.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    LaunchedEffect(user.email) { viewModel.refresh() }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -72,6 +80,9 @@ fun TicketListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = viewModel::refresh, enabled = !refreshing) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar solicitudes")
+                    }
                     IconButton(onClick = onLogout) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión")
                     }
@@ -93,6 +104,11 @@ fun TicketListScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            refreshError?.let { error ->
+                item(key = "sync-error") {
+                    Text(error.message() + " Se muestran los datos guardados.", color = MaterialTheme.colorScheme.error)
+                }
+            }
             if (state.showSummary) {
                 item(key = "summary") {
                     SummarySection(summary = state.summary, workload = state.workload)
@@ -231,7 +247,7 @@ private fun TicketCard(ticket: Ticket, onClick: () -> Unit, modifier: Modifier =
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = ticket.id,
+                    text = ticket.displayCode(),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )

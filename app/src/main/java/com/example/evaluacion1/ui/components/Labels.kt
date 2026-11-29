@@ -70,6 +70,8 @@ fun DetailMessage.text(): String = when (this) {
     DetailMessage.NO_PERMISSION -> "No tienes permisos para esta acción"
     DetailMessage.INVALID_TRANSITION -> "Ese cambio de estado no está permitido"
     DetailMessage.INVALID_INPUT -> "Revisa los datos ingresados"
+    DetailMessage.DELETED -> "Solicitud eliminada"
+    DetailMessage.SERVICE_UNAVAILABLE -> AppError.SERVICE_UNAVAILABLE.message()
     DetailMessage.NOT_FOUND -> "No se encontró la solicitud"
 }
 

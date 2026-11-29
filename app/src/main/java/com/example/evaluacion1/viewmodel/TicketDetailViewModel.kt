@@ -17,7 +17,7 @@ import com.example.evaluacion1.repository.CommentRepository
 import com.example.evaluacion1.repository.DemoAccounts
 import com.example.evaluacion1.repository.Permissions
 import com.example.evaluacion1.repository.RepositoryProvider
-import com.example.evaluacion1.repository.TicketRepository
+import com.example.evaluacion1.repository.SyncedTickets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +30,8 @@ enum class DetailMessage {
     STATUS_UPDATED,
     ASSIGNED,
     COMMENT_ADDED,
+    DELETED,
+    SERVICE_UNAVAILABLE,
     NO_PERMISSION,
     INVALID_TRANSITION,
     INVALID_INPUT,
@@ -60,7 +62,7 @@ data class TicketDetailUiState(
 )
 
 class TicketDetailViewModel(
-    private val tickets: TicketRepository,
+    private val tickets: SyncedTickets,
     private val comments: CommentRepository,
     private val user: User,
     private val ticketId: String
@@ -91,6 +93,17 @@ class TicketDetailViewModel(
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         initialValue = TicketDetailUiState()
     )
+
+    init {
+        viewModelScope.launch {
+            val result = tickets.refreshDetail(user, ticketId)
+            if (result is AppResult.Failure) form.update { it.copy(message = result.error.toMessage()) }
+        }
+    }
+
+    fun delete() {
+        runAction(DetailMessage.DELETED, { it }) { tickets.delete(user, ticketId) }
+    }
 
     // ---- Status change
 
@@ -186,6 +199,7 @@ class TicketDetailViewModel(
     }
 
     private fun AppError.toMessage(): DetailMessage = when (this) {
+        AppError.SERVICE_UNAVAILABLE -> DetailMessage.SERVICE_UNAVAILABLE
         AppError.PERMISSION_DENIED -> DetailMessage.NO_PERMISSION
         AppError.INVALID_TRANSITION -> DetailMessage.INVALID_TRANSITION
         AppError.NOT_FOUND -> DetailMessage.NOT_FOUND

@@ -74,3 +74,5 @@ data class HistoryEntry(
     val note: String?,
     val createdAt: Long
 )
+fun Ticket.displayCode(): String =
+    if (id.startsWith("PS-")) id.take(11).uppercase() else "$id · Local"
