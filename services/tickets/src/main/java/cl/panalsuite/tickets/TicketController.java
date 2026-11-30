@@ -4,10 +4,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.DataClassRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -26,10 +30,13 @@ class TicketController {
     private static final Set<String> PRIORITIES = Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
     private static final DataClassRowMapper<Ticket> TICKETS = new DataClassRowMapper<>(Ticket.class);
     private static final DataClassRowMapper<HistoryEntry> HISTORY = new DataClassRowMapper<>(HistoryEntry.class);
+    private static final Logger LOG = LoggerFactory.getLogger(TicketController.class);
     private final JdbcTemplate db;
+    private final CommentsCleanup comments;
 
-    TicketController(JdbcTemplate db) {
+    TicketController(JdbcTemplate db, CommentsCleanup comments) {
         this.db = db;
+        this.comments = comments;
     }
 
     @GetMapping
@@ -116,9 +123,31 @@ class TicketController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@RequestAttribute DemoAccount actor, @PathVariable String id) {
+    void delete(@RequestAttribute DemoAccount actor, @RequestHeader("Authorization") String authorization,
+                @PathVariable String id) {
         require(actor.role() == ADMIN, HttpStatus.FORBIDDEN);
         require(db.update("DELETE FROM tickets WHERE id=?", id) == 1, HttpStatus.NOT_FOUND);
+        // Los comentarios viven en otro servicio: se limpian solo si este borrado se confirma (commit).
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() { cleanComments(id, authorization); }
+            });
+        } else {
+            cleanComments(id, authorization);
+        }
+    }
+
+    /**
+     * Mejor esfuerzo: si el servicio de comentarios está caído, la solicitud ya quedó eliminada y la respuesta
+     * sigue siendo 204. Los comentarios huérfanos no se pueden leer, porque ese servicio comprueba aquí que la
+     * solicitud exista y sea visible antes de responder.
+     */
+    private void cleanComments(String ticketId, String authorization) {
+        try {
+            comments.deleteComments(ticketId, authorization);
+        } catch (RuntimeException e) {
+            LOG.warn("Solicitud {} eliminada, pero no se pudieron limpiar sus comentarios: {}", ticketId, e.toString());
+        }
     }
 
     private Ticket load(DemoAccount actor, String id, boolean lock) {
