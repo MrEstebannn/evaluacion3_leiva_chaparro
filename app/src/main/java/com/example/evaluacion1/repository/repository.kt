@@ -399,7 +399,7 @@ class InMemoryTicketRepository(
 }
 
 interface CommentRepository {
-    fun observeComments(ticketId: String): Flow<List<Comment>>
+    fun observeComments(actor: User, ticketId: String): Flow<List<Comment>>
     suspend fun addComment(actor: User, ticketId: String, text: String): AppResult<Unit>
 }
 
@@ -412,7 +412,7 @@ class InMemoryCommentRepository(
     private val writeLock = Mutex()
     private var nextId = 1L
 
-    override fun observeComments(ticketId: String): Flow<List<Comment>> =
+    override fun observeComments(actor: User, ticketId: String): Flow<List<Comment>> =
         comments.map { list -> list.filter { it.ticketId == ticketId }.sortedBy { it.createdAt } }
 
     override suspend fun addComment(actor: User, ticketId: String, text: String): AppResult<Unit> {
@@ -445,7 +445,13 @@ object RepositoryProvider {
     val tickets by lazy {
         NetworkTicketRepository(database, roomTickets, com.example.evaluacion1.repository.remote.TicketApi.create())
     }
-    val comments: CommentRepository by lazy { RoomCommentRepository(database, roomTickets) }
+    val comments: CommentRepository by lazy {
+        NetworkCommentRepository(
+            local = RoomCommentRepository(database, roomTickets),
+            tickets = roomTickets,
+            api = com.example.evaluacion1.repository.remote.CommentApi.create()
+        )
+    }
 
     /** Called once from the Application class, before any screen uses the repositories. */
     fun init(context: Context) {

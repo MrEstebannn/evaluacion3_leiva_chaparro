@@ -73,7 +73,7 @@ class TicketDetailViewModel(
     val state: StateFlow<TicketDetailUiState> = combine(
         tickets.observeTicket(ticketId),
         tickets.observeHistory(ticketId),
-        comments.observeComments(ticketId),
+        comments.observeComments(user, ticketId),
         form
     ) { ticket, history, commentList, formState ->
         val visible = ticket?.takeIf { Permissions.canView(user, it) }

@@ -188,7 +188,7 @@ class RoomCommentRepository(
 
     private val comments = database.commentDao()
 
-    override fun observeComments(ticketId: String): Flow<List<Comment>> =
+    override fun observeComments(actor: User, ticketId: String): Flow<List<Comment>> =
         comments.observeForTicket(ticketId).map { list -> list.map { it.toModel() } }
 
     override suspend fun addComment(actor: User, ticketId: String, text: String): AppResult<Unit> {

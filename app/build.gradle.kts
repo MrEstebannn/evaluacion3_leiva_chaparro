@@ -16,6 +16,8 @@ android {
         targetSdk = 37
         val ticketsUrl = providers.gradleProperty("ticketsUrl").orElse("http://127.0.0.1:8080/").get()
         buildConfigField("String", "TICKETS_URL", "\"" + ticketsUrl + "\"")
+        val commentsUrl = providers.gradleProperty("commentsUrl").orElse("http://127.0.0.1:8081/").get()
+        buildConfigField("String", "COMMENTS_URL", "\"" + commentsUrl + "\"")
         versionCode = 1
         versionName = "1.0"
 

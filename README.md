@@ -19,10 +19,20 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105)**. Las su
    $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
    & $adb devices
    & $adb reverse tcp:8080 tcp:8080
+   & $adb reverse tcp:8081 tcp:8081
    ```
 
    Si hay varios dispositivos conectados, añade `-s SERIAL` después de `$adb`. Repite el enlace al reconectar el dispositivo. El servicio escucha en el PC en `127.0.0.1:8080`. Para un despliegue HTTPS se puede configurar `ticketsUrl` en las propiedades de Gradle y recompilar.
 4. Ejecuta la configuración **app** en Android Studio. Toca una cuenta de prueba y luego **Ingresar**. Una instalación nueva empieza con la bandeja vacía. La base H2 se crea en `services/tickets/data/` al iniciar el servicio desde esa carpeta y conserva los datos entre reinicios.
+
+   En otra terminal, desde la raíz, levanta también el servicio de comentarios:
+
+   ```powershell
+   cd services/comments
+   .\mvnw.cmd spring-boot:run
+   ```
+
+   El servicio de comentarios requiere que el servicio de solicitudes esté activo. Si se ejecuta la app en un teléfono/emulador, enlaza ambos puertos con `adb reverse`.
 
 ## Recorrido de solicitudes
 
@@ -51,6 +61,18 @@ Dirección base `http://127.0.0.1:8080`. La API usa HTTP Basic con las cuentas a
 
 Los nombres de categoría, prioridad y estado están en `model/model.kt`. Retrofit transporta las solicitudes, Gson convierte JSON, Spring Boot expone los endpoints y Spring JDBC guarda el cambio y su entrada de historial en una transacción. Los comentarios de esta etapa se almacenan en Room.
 
+## Comentarios remotos
+
+Los tickets remotos `PS-` consultan y publican comentarios en el microservicio Spring Boot, usando HTTP Basic con la cuenta autenticada. La pantalla actualiza la lista periódicamente para que otro usuario con acceso vea los comentarios compartidos. Los tickets históricos `PNL-` siguen usando Room en el dispositivo.
+
+| Método y ruta | Uso |
+|---|---|
+| `GET /api/tickets/{ticketId}/comments` | Lista comentarios de una solicitud visible para la cuenta. |
+| `POST /api/tickets/{ticketId}/comments` | Publica `{"text":"..."}` si la cuenta tiene permiso para comentar. |
+| `DELETE /api/tickets/{ticketId}/comments` | Limpia comentarios; reservado para administración. |
+
+La app configura el servicio mediante la propiedad Gradle `commentsUrl`, cuyo valor local por defecto es `http://127.0.0.1:8081/`. Si el POST falla por falta de conexión, la app muestra el error y conserva el texto para reintentar.
+
 ## Pruebas
 
 Desde la raíz del repositorio, con `JAVA_HOME` configurado:
@@ -75,7 +97,7 @@ La prueba instrumental `TicketJourneyTest` recorre el CRUD desde Compose con tre
 - Control de acceso por roles: solicitante, resolutor, supervisor, gerencia y administrador.
 - Bandeja de solicitudes con búsqueda, filtros por estado y panel resumen (supervisor/gerencia).
 - Crear solicitud con formulario validado.
-- Detalle: cambio de estado con nota obligatoria, asignación de responsable, comentarios e historial.
+- Detalle: cambio de estado con nota obligatoria, asignación de responsable, comentarios remotos para solicitudes `PS-` y comentarios locales para `PNL-`, e historial.
 - Animaciones en navegación, lista y cambio de estado.
 
 ## Cuentas de prueba
