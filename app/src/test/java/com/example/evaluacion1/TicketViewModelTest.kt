@@ -5,6 +5,7 @@ import com.example.evaluacion1.repository.*
 import com.example.evaluacion1.viewmodel.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
@@ -32,6 +33,51 @@ class TicketViewModelTest {
 
     @Before fun setup() { Dispatchers.setMain(dispatcher) }
     @After fun teardown() { Dispatchers.resetMain() }
+
+    @Test fun loginValidatesRejectsAndRestoresTheDemoAccount() = runTest(dispatcher) {
+        val auth = InMemoryAuthRepository()
+        val vm = LoginViewModel(auth)
+        vm.submit()
+        assertNotNull(vm.state.value.emailError)
+        vm.onEmailChange(requester.email)
+        vm.onPasswordChange("incorrecta")
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(AppError.INVALID_CREDENTIALS, vm.state.value.loginError)
+        vm.fillDemoAccount(requester.email)
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(requester, vm.state.value.loggedInUser)
+        vm.onLoginHandled()
+        auth.logout()
+        assertNull(auth.currentUser.value)
+        assertEquals(requester, auth.restore(requester.email))
+        assertNull(auth.restore("ausente"))
+    }
+
+    @Test fun remoteCommentsPublishReadAndReportOffline() = runTest(dispatcher) {
+        val id = "PS-test"
+        val item = Comment(1, id, requester.name, requester.email, "Revisión", 123)
+        val api = object : com.example.evaluacion1.repository.remote.CommentApi {
+            var offline = false
+            override suspend fun list(auth: String, id: String): List<Comment> {
+                if (offline) throw java.io.IOException()
+                return listOf(item)
+            }
+            override suspend fun add(auth: String, id: String, body: com.example.evaluacion1.repository.remote.CommentRequest): Comment {
+                assertEquals(item.text, body.text)
+                return item
+            }
+        }
+        val repo = NetworkComments(comments, api)
+        assertTrue(repo.addComment(requester, id, " Revisión ") is AppResult.Success)
+        assertEquals(item.text, repo.observeComments(id).first().single().text)
+        assertTrue(repo.refresh(requester, id) is AppResult.Success)
+        assertEquals(1, repo.observeComments(id).first().size)
+        api.offline = true
+        assertEquals(AppResult.Failure(AppError.SERVICE_UNAVAILABLE), repo.refresh(requester, id))
+        assertTrue(repo.refresh(requester, "PNL-0001") is AppResult.Success)
+    }
 
     @Test fun invalidDraftThenSuccessfulSubmission() = runTest(dispatcher) {
         val vm = CreateTicketViewModel(synced, requester)
