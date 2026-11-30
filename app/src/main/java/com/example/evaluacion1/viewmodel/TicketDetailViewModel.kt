@@ -97,7 +97,8 @@ class TicketDetailViewModel(
     init {
         viewModelScope.launch {
             val result = tickets.refreshDetail(user, ticketId)
-            if (result is AppResult.Failure) form.update { it.copy(message = result.error.toMessage()) }
+            val outcome = if (result is AppResult.Success) comments.refresh(user, ticketId) else result
+            if (outcome is AppResult.Failure) form.update { it.copy(message = outcome.error.toMessage()) }
         }
     }
 

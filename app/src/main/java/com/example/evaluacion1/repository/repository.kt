@@ -399,6 +399,7 @@ class InMemoryTicketRepository(
 }
 
 interface CommentRepository {
+    suspend fun refresh(actor: User, ticketId: String): AppResult<Unit> = AppResult.Success(Unit)
     fun observeComments(ticketId: String): Flow<List<Comment>>
     suspend fun addComment(actor: User, ticketId: String, text: String): AppResult<Unit>
 }
@@ -445,7 +446,7 @@ object RepositoryProvider {
     val tickets by lazy {
         NetworkTicketRepository(database, roomTickets, com.example.evaluacion1.repository.remote.TicketApi.create())
     }
-    val comments: CommentRepository by lazy { RoomCommentRepository(database, roomTickets) }
+    val comments: CommentRepository by lazy { NetworkComments(RoomCommentRepository(database, roomTickets), com.example.evaluacion1.repository.remote.CommentApi.create()) }
 
     /** Called once from the Application class, before any screen uses the repositories. */
     fun init(context: Context) {
