@@ -24,9 +24,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("academic") {
+            storeFile = rootProject.file("entrega/panalsuite-academica.jks")
+            storePassword = "PanalDemo1105"
+            keyAlias = "panalsuite"
+            keyPassword = "PanalDemo1105"
+        }
+    }
     buildTypes {
         debug { enableUnitTestCoverage = true }
         release {
+            signingConfig = signingConfigs.getByName("academic")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
