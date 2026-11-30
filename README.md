@@ -90,49 +90,53 @@ Contraseña de todas: `Demo1234!`
 | Gerencia | gerencia@panalbit.test |
 | Administrador | admin@panalbit.test |
 
-## Diagramas de la Experiencia 2
-
-Los siguientes diagramas documentan la entrega anterior. El equipo elaborará los diagramas finales de flujo y arquitectura después de integrar el servicio de comentarios y la API externa.
-
-### Arquitectura anterior
+## Diagrama de arquitectura
 
 ```mermaid
 flowchart LR
-    UI["ui (Compose screens)"] --> VM["viewmodel (StateFlow UiState)"]
-    VM --> REPO["repository (interfaces)"]
-    REPO --> MEM["In-memory data + Permissions"]
-    VM --> SESSION["SessionStore (DataStore)"]
-    UI --> NAV["Navigation Compose"]
+    UI["Pantallas Android · Compose / Material 3"] --> VM["ViewModels · StateFlow"]
+    VM --> R["Repositorios"]
+    R --> L["Room · tickets, historial y comentarios locales"]
+    VM --> S["DataStore · sesión"]
+    R --> T["Retrofit · solicitudes"]
+    R --> C["Retrofit · comentarios"]
+    T --> TS["Spring Boot · solicitudes (8080)"]
+    C --> CS["Spring Boot · comentarios (8081)"]
+    TS --> TD[("H2 · solicitudes e historial")]
+    CS --> CD[("H2 · comentarios")]
+    CS -->|Comprueba acceso al ticket| TS
+    TS -->|Limpia comentarios tras borrar| CS
+    UI --> H["Retrofit · calendario"]
+    H --> N["Nager.Date · API pública HTTPS"]
 ```
 
-### Flujo de navegación anterior
+## Diagrama de flujo
 
 ```mermaid
-flowchart TD
-    START([Inicio de la app]) --> SESSION{¿Sesión guardada?}
-    SESSION -- No --> LOGIN[Login]
-    SESSION -- Sí --> LIST
-    LOGIN -- Credenciales válidas --> LIST[Bandeja de solicitudes]
-    LIST --> DETAIL[Detalle de solicitud]
-    LIST --> CREATE[Nueva solicitud]
-    CREATE -- Creada --> DETAIL
-    LIST -- Cerrar sesión --> LOGIN
-```
-
-### Flujo de estados de una solicitud
-
-```mermaid
-stateDiagram-v2
-    [*] --> NEW
-    NEW --> ASSIGNED
-    ASSIGNED --> IN_PROGRESS
-    ASSIGNED --> ON_HOLD
-    IN_PROGRESS --> ON_HOLD
-    IN_PROGRESS --> RESOLVED
-    ON_HOLD --> IN_PROGRESS
-    RESOLVED --> CLOSED
-    RESOLVED --> IN_PROGRESS
-    CLOSED --> [*]
+sequenceDiagram
+    actor U as Usuario
+    participant A as App Android
+    participant T as Servicio de solicitudes
+    participant DB as H2 solicitudes
+    participant C as Servicio de comentarios
+    participant DC as H2 comentarios
+    U->>A: Completar y enviar solicitud
+    A->>A: Validar campos
+    A->>T: POST /api/tickets
+    T->>DB: Insertar ticket e historial
+    T-->>A: Ticket e historial confirmados
+    A->>A: Actualizar Room y abrir detalle
+    U->>A: Escribir comentario
+    A->>C: POST con cuenta e ID completo
+    C->>T: Verificar acceso a la solicitud
+    alt Cuenta autorizada y ticket visible
+        C->>DC: Guardar autor, texto y fecha
+        C-->>A: Comentario creado
+        A-->>U: Actualizar la lista
+    else Sin acceso o servicio indisponible
+        C-->>A: Error HTTP
+        A-->>U: Mostrar aviso y conservar borrador
+    end
 ```
 
 ## Estructura
