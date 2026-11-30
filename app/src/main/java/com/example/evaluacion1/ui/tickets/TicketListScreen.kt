@@ -30,6 +30,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -66,6 +70,8 @@ fun TicketListScreen(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     LaunchedEffect(user.email) { viewModel.refresh() }
 
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    if (showCalendar) HolidayDialog { showCalendar = false }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -80,6 +86,9 @@ fun TicketListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showCalendar = true }) {
+                        Icon(Icons.Default.DateRange, contentDescription = "Consultar feriados de Chile")
+                    }
                     IconButton(onClick = viewModel::refresh, enabled = !refreshing) {
                         Icon(Icons.Default.Refresh, contentDescription = "Actualizar solicitudes")
                     }

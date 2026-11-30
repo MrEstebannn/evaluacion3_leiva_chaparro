@@ -16,7 +16,7 @@ class NetworkComments(private val local: CommentRepository, private val api: Com
 
     override fun observeComments(ticketId: String) = combine(local.observeComments(ticketId), remote) { saved, received ->
         // Keep comments from installations predating the remote service.
-        (saved + received[ticketId].orEmpty()).sortedBy { it.createdAt }
+        (saved + received[ticketId].orEmpty().map { it.copy(id = -it.id) }).sortedBy { it.createdAt }
     }
 
     override suspend fun refresh(actor: User, ticketId: String): AppResult<Unit> = lock.withLock {
