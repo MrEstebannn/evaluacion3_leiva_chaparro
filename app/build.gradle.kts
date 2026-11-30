@@ -83,3 +83,13 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 }
+
+// Robolectric loads application classes through a sandbox class loader.
+afterEvaluate {
+    tasks.named<Test>("testDebugUnitTest") {
+        extensions.configure<org.gradle.testing.jacoco.plugins.JacocoTaskExtension> {
+            isIncludeNoLocationClasses = true
+            includes = listOf("com.example.evaluacion1.*")
+        }
+    }
+}

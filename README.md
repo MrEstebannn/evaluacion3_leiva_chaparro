@@ -2,6 +2,8 @@
 
 Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105)**. Las sucursales de Panalbit registran incidencias y el equipo de soporte las asigna, atiende y cierra. Las cuentas y los datos son ficticios.
 
+Integrantes: Esteban Leiva y Catalina Chaparro.
+
 ## Ejecutar la Evaluación 3
 
 1. Abre la raíz del repositorio en Android Studio. Usa Android SDK 37 y el JDK incluido con Android Studio para Gradle. El servicio requiere Java 17 o superior. Los wrappers descargan sus dependencias la primera vez.
@@ -13,12 +15,17 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105)**. Las su
    .\mvnw.cmd spring-boot:run
    ```
 
+   En otra terminal desde la raíz, configura el mismo JAVA_HOME, entra a
+   `services/comments` y ejecuta `.\mvnw.cmd spring-boot:run`. Conserva ambas
+   terminales abiertas. Cada servicio crea su base H2 en su propia carpeta data.
+
 3. Inicia el emulador o conecta tu teléfono con depuración USB. Abre **otra** terminal en la raíz y conecta su puerto local con el del servidor.
 
    ```powershell
    $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
    & $adb devices
    & $adb reverse tcp:8080 tcp:8080
+   & $adb reverse tcp:8081 tcp:8081
    ```
 
    Si hay varios dispositivos conectados, añade `-s SERIAL` después de `$adb`. Repite el enlace al reconectar el dispositivo. El servicio escucha en el PC en `127.0.0.1:8080`. Para un despliegue HTTPS se puede configurar `ticketsUrl` en las propiedades de Gradle y recompilar.
@@ -49,7 +56,20 @@ Dirección base `http://127.0.0.1:8080`. La API usa HTTP Basic con las cuentas a
 | `PUT /api/tickets/{id}/status` | `{"status":"IN_PROGRESS","note":"Comienza la revisión"}`. El servicio valida la transición y los permisos. |
 | `DELETE /api/tickets/{id}` | Requiere administrador. Elimina también el historial en H2 y devuelve HTTP 204. |
 
-Los nombres de categoría, prioridad y estado están en `model/model.kt`. Retrofit transporta las solicitudes, Gson convierte JSON, Spring Boot expone los endpoints y Spring JDBC guarda el cambio y su entrada de historial en una transacción. Los comentarios de esta etapa se almacenan en Room.
+Los nombres de categoría, prioridad y estado están en `model/model.kt`. Retrofit transporta las solicitudes, Gson convierte JSON, Spring Boot expone los endpoints y Spring JDBC guarda el cambio y su entrada de historial en una transacción. Los comentarios nuevos de solicitudes remotas se guardan en la base del servicio de comentarios. El detalle conserva los comentarios locales anteriores y vuelve a consultar los remotos al abrir la solicitud.
+
+| Servicio | Ruta y uso |
+|---|---|
+| Comentarios (8081) | GET y POST en `/api/tickets/{id}/comments` permiten leer y enviar comentarios con HTTP Basic. POST recibe `{"text":"Visita programada"}`. DELETE en esa ruta limpia los comentarios con cuenta administradora. |
+| Calendario externo | GET `https://date.nager.at/api/v3/PublicHolidays/{año}/CL` obtiene fechas y nombres de los feriados. En la bandeja, pulsa el icono de calendario. Requiere internet. |
+
+Al eliminar un ticket, el servicio solicita la limpieza de comentarios después de confirmar el borrado. Si comentarios está caído, podrán quedar filas huérfanas en su base. La verificación del ticket impide consultarlas.
+
+## APK académico
+
+El APK instalable y la llave de este ejercicio se encuentran en **entrega/**. Para reproducirlo, ejecuta `.\gradlew.bat :app:assembleRelease` con el JDK de Android Studio. Gradle usa la configuración `academic`, alias `panalsuite` y el almacén JKS indicado en `app/build.gradle.kts`. La llave de práctica y su contraseña están destinadas exclusivamente a esta evaluación. Instala el APK en un emulador limpio, enlaza ambos puertos e inicia sesión. Una instalación debug previa puede tener otra firma.
+
+![Archivos de entrega del APK y su llave](entrega/archivos.png)
 
 ## Pruebas
 
@@ -58,9 +78,10 @@ Desde la raíz del repositorio, con `JAVA_HOME` configurado:
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:createDebugUnitTestCoverageReport
 .\services\tickets\mvnw.cmd -f services/tickets/pom.xml test
+.\services\comments\mvnw.cmd -f services/comments/pom.xml test
 ```
 
-El informe JaCoCo queda en `app/build/reports/coverage/test/debug/index.html`. Con Python 3, `python tools/logic_coverage.py` resume las líneas de los archivos fuente de modelo, repositorios y ViewModel, incluidas las entidades y los mapeos propios. La medición de esta parte cubre **614 de 1.010 líneas (60,8 %)**. La meta final de la evaluación es al menos el 80 % de la lógica integrada. Los tests de Spring utilizan una H2 en memoria independiente.
+El informe JaCoCo queda en `app/build/reports/coverage/test/debug/index.html`. Con Python 3, `python tools/logic_coverage.py` resume las líneas de los archivos fuente de modelo, repositorios y ViewModel, incluidas las entidades y los mapeos propios. La medición final de las pruebas JVM cubre **922 de 1.039 líneas (88,7 %)** de modelo, repositorios y ViewModel. Se incluyen las clases de la aplicación ejecutadas por Robolectric. La meta final de la evaluación es al menos el 80 % de la lógica integrada. Los tests de Spring utilizan una H2 en memoria independiente.
 
 La prueba instrumental `TicketJourneyTest` recorre el CRUD desde Compose con tres cuentas. Para repetirla, usa un emulador de pruebas con la sesión cerrada, el servicio en ejecución y el puerto enlazado mediante ADB.
 
@@ -151,5 +172,5 @@ com.example.evaluacion1
 
 ## Convenciones
 
-- Commits en inglés con Conventional Commits (`feat:`, `fix:`).
-- Tests unitarios en `app/src/test` (validaciones y permisos).
+- Nombres de código en inglés y textos de interfaz en español.
+- Pruebas móviles en `app/src/test` (JUnit, Robolectric y corutinas). Gradle compila, firma y ejecuta las pruebas; JaCoCo mide la cobertura. GitHub conserva el historial de colaboración.
