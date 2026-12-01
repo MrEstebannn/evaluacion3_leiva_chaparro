@@ -27,6 +27,7 @@ class NetworkCommentRepository(
         }
 
         return flow {
+            emit(emptyList())
             while (currentCoroutineContext().isActive) {
                 when (val result = serviceCall { api.list(auth(actor), ticketId) }) {
                     is AppResult.Success -> emit(result.data)

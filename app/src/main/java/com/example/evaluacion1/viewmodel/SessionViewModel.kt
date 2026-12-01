@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.evaluacion1.model.User
 import com.example.evaluacion1.repository.AuthRepository
 import com.example.evaluacion1.repository.RepositoryProvider
+import com.example.evaluacion1.repository.SessionPersistence
 import com.example.evaluacion1.repository.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +26,7 @@ sealed interface SessionState {
 
 class SessionViewModel(
     private val auth: AuthRepository,
-    private val store: SessionStore
+    private val store: SessionPersistence
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<SessionState>(SessionState.Loading)

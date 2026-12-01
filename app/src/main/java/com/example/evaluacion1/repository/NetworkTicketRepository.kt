@@ -1,8 +1,7 @@
 package com.example.evaluacion1.repository
 
-import androidx.room.withTransaction
 import com.example.evaluacion1.model.*
-import com.example.evaluacion1.repository.local.AppDatabase
+import com.example.evaluacion1.repository.local.LocalDatabase
 import com.example.evaluacion1.repository.local.toEntity
 import com.example.evaluacion1.repository.remote.*
 import kotlinx.coroutines.flow.first
@@ -35,7 +34,7 @@ interface SyncedTickets : TicketRepository {
 }
 
 class NetworkTicketRepository(
-    private val db: AppDatabase,
+    private val db: LocalDatabase,
     private val local: TicketRepository,
     private val api: TicketApi
 ) : SyncedTickets, TicketRepository by local {
@@ -51,7 +50,7 @@ class NetworkTicketRepository(
         serviceCall {
             val remote = api.list(auth(actor))
             val ids = remote.mapTo(mutableSetOf()) { it.id }
-            db.withTransaction {
+            db.transaction {
                 for (old in local.observeTickets(actor).first()) {
                     if (old.id.startsWith("PS-") && old.id !in ids) evict(old.id)
                 }
@@ -63,7 +62,7 @@ class NetworkTicketRepository(
     override suspend fun refreshDetail(actor: User, id: String): AppResult<Unit> = sync.withLock {
         if (!id.startsWith("PS-")) return@withLock AppResult.Success(Unit)
         val result = serviceCall { save(api.get(auth(actor), id)) }
-        if (result == AppResult.Failure(AppError.NOT_FOUND)) db.withTransaction { evict(id) }
+        if (result == AppResult.Failure(AppError.NOT_FOUND)) db.transaction { evict(id) }
         result
     }
 
@@ -96,14 +95,14 @@ class NetworkTicketRepository(
             val result = serviceCall { api.delete(auth(actor), id) }
             if (result is AppResult.Failure && result.error != AppError.NOT_FOUND) return@withLock result
         }
-        db.withTransaction {
+        db.transaction {
             evict(id)
             db.commentDao().remove(id)
         }
         AppResult.Success(Unit)
     }
 
-    private suspend fun save(detail: TicketDetail) = db.withTransaction {
+    private suspend fun save(detail: TicketDetail) = db.transaction {
         ticketDao.upsert(detail.ticket.toEntity())
         historyDao.remove(detail.ticket.id)
         // Room owns its row IDs, including history created before the remote service existed.

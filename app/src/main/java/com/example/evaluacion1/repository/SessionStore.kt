@@ -9,19 +9,25 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "session")
 
-class SessionStore(private val context: Context) {
+interface SessionPersistence {
+    val savedEmail: Flow<String?>
+    suspend fun save(email: String)
+    suspend fun clear()
+}
+
+class SessionStore(private val context: Context) : SessionPersistence {
     private val emailKey = stringPreferencesKey("saved_email")
 
-    val savedEmail: Flow<String?> = context.dataStore.data
+    override val savedEmail: Flow<String?> = context.dataStore.data
         .map { preferences -> preferences[emailKey] }
 
-    suspend fun save(email: String) {
+    override suspend fun save(email: String) {
         context.dataStore.edit { preferences ->
             preferences[emailKey] = email
         }
     }
 
-    suspend fun clear() {
+    override suspend fun clear() {
         context.dataStore.edit { preferences ->
             preferences.remove(emailKey)
         }

@@ -1,6 +1,5 @@
 package com.example.evaluacion1.repository
 
-import androidx.room.withTransaction
 import com.example.evaluacion1.model.HistoryEntry
 import com.example.evaluacion1.model.HistoryType
 import com.example.evaluacion1.model.NewTicketDraft
@@ -9,7 +8,7 @@ import com.example.evaluacion1.model.Role
 import com.example.evaluacion1.model.Ticket
 import com.example.evaluacion1.model.TicketStatus
 import com.example.evaluacion1.model.User
-import com.example.evaluacion1.repository.local.AppDatabase
+import com.example.evaluacion1.repository.local.LocalDatabase
 import com.example.evaluacion1.repository.local.CommentEntity
 import com.example.evaluacion1.repository.local.HistoryEntity
 import com.example.evaluacion1.repository.local.TicketEntity
@@ -22,7 +21,7 @@ import java.util.Locale
 
 /** Tickets and history persisted in Room: they survive closing the app. */
 class RoomTicketRepository(
-    private val database: AppDatabase,
+    private val database: LocalDatabase,
     private val clock: () -> Long = System::currentTimeMillis
 ) : TicketRepository {
 
@@ -33,7 +32,7 @@ class RoomTicketRepository(
     suspend fun seedIfEmpty() {
         if (tickets.count() > 0) return
         val (seedTickets, seedHistory) = DemoTickets.build(clock())
-        database.withTransaction {
+        database.transaction {
             tickets.upsertAll(seedTickets.map { it.toEntity() })
             history.insertAll(seedHistory.map { it.toEntity() })
         }
@@ -60,7 +59,7 @@ class RoomTicketRepository(
         if (invalid) return AppResult.Failure(AppError.INVALID_INPUT)
 
         val now = clock()
-        val id = database.withTransaction {
+        val id = database.transaction {
             val newId = nextTicketId()
             tickets.upsert(
                 TicketEntity(
@@ -99,16 +98,16 @@ class RoomTicketRepository(
         ticketId: String,
         newStatus: TicketStatus,
         note: String
-    ): AppResult<Unit> = database.withTransaction {
+    ): AppResult<Unit> = database.transaction {
         val ticket = tickets.getById(ticketId)?.toModel()
-            ?: return@withTransaction AppResult.Failure(AppError.NOT_FOUND)
+            ?: return@transaction AppResult.Failure(AppError.NOT_FOUND)
         if (!Permissions.canView(actor, ticket)) {
-            return@withTransaction AppResult.Failure(AppError.PERMISSION_DENIED)
+            return@transaction AppResult.Failure(AppError.PERMISSION_DENIED)
         }
         val allowed = Permissions.availableStatuses(actor, ticket)
-        if (allowed.isEmpty()) return@withTransaction AppResult.Failure(AppError.PERMISSION_DENIED)
-        if (newStatus !in allowed) return@withTransaction AppResult.Failure(AppError.INVALID_TRANSITION)
-        if (note.trim().length < NOTE_MIN) return@withTransaction AppResult.Failure(AppError.INVALID_INPUT)
+        if (allowed.isEmpty()) return@transaction AppResult.Failure(AppError.PERMISSION_DENIED)
+        if (newStatus !in allowed) return@transaction AppResult.Failure(AppError.INVALID_TRANSITION)
+        if (note.trim().length < NOTE_MIN) return@transaction AppResult.Failure(AppError.INVALID_INPUT)
 
         val now = clock()
         val takesOwnership = newStatus == TicketStatus.ASSIGNED && ticket.assigneeEmail == null
@@ -134,15 +133,15 @@ class RoomTicketRepository(
     }
 
     override suspend fun assignTicket(actor: User, ticketId: String, assigneeId: Long): AppResult<Unit> =
-        database.withTransaction {
+        database.transaction {
             val ticket = tickets.getById(ticketId)?.toModel()
-                ?: return@withTransaction AppResult.Failure(AppError.NOT_FOUND)
+                ?: return@transaction AppResult.Failure(AppError.NOT_FOUND)
             if (!Permissions.canAssign(actor, ticket)) {
-                return@withTransaction AppResult.Failure(AppError.PERMISSION_DENIED)
+                return@transaction AppResult.Failure(AppError.PERMISSION_DENIED)
             }
             val assignee = DemoAccounts.users.firstOrNull {
                 it.id == assigneeId && it.role == Role.OPERATOR && it.active
-            } ?: return@withTransaction AppResult.Failure(AppError.NOT_FOUND)
+            } ?: return@transaction AppResult.Failure(AppError.NOT_FOUND)
 
             val now = clock()
             val newStatus = if (ticket.status == TicketStatus.NEW) TicketStatus.ASSIGNED else ticket.status
@@ -181,7 +180,7 @@ class RoomTicketRepository(
 
 /** Comments persisted in Room. */
 class RoomCommentRepository(
-    database: AppDatabase,
+    database: LocalDatabase,
     private val tickets: TicketRepository,
     private val clock: () -> Long = System::currentTimeMillis
 ) : CommentRepository {

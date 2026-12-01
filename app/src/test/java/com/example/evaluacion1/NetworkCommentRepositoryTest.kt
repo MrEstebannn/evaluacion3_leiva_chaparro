@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import okhttp3.Credentials
@@ -26,6 +28,7 @@ import java.io.IOException
 class NetworkCommentRepositoryTest {
     private val dispatcher = StandardTestDispatcher()
     private val requester = DemoAccounts.users.first { it.role == Role.REQUESTER }
+    private val otherRequester = DemoAccounts.users.first { it.role == Role.REQUESTER && it.id != requester.id }
     private val operator = DemoAccounts.users.first { it.role == Role.OPERATOR }
     private val ticket = Ticket(
         id = "PS-remote-ticket-123",
@@ -95,6 +98,43 @@ class NetworkCommentRepositoryTest {
         assertEquals(0, api.listCalls)
     }
 
+    @Test fun remoteObservationEmitsAnEmptyStateWhenTheServiceIsOffline() = runTest(dispatcher) {
+        api.offline = true
+
+        val firstEmission = comments.observeComments(requester, ticket.id).first()
+
+        assertTrue(firstEmission.isEmpty())
+        assertEquals(0, api.listCalls)
+    }
+
+    @Test fun remotePollingRetriesAndReadsSharedCommentsAfterTheServiceReturns() = runTest(dispatcher) {
+        comments.addComment(requester, ticket.id, "Comentario compartido")
+        api.offline = true
+        val emissions = mutableListOf<List<Comment>>()
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            comments.observeComments(operator, ticket.id).take(2).toList(emissions)
+        }
+        runCurrent()
+        assertEquals(1, emissions.size)
+        assertTrue(emissions.first().isEmpty())
+
+        api.offline = false
+        advanceTimeBy(5_000)
+        runCurrent()
+        job.join()
+
+        assertEquals("Comentario compartido", emissions.last().single().text)
+        assertEquals(operator.email, api.lastAuthorizationEmail)
+    }
+
+    @Test fun remoteValidationAndLegacyWritesUseTheCorrectRepository() = runTest(dispatcher) {
+        assertEquals(AppResult.Failure(AppError.NOT_FOUND), comments.addComment(requester, "PS-unknown", "Comentario"))
+        assertEquals(AppResult.Failure(AppError.PERMISSION_DENIED), comments.addComment(otherRequester, ticket.id, "Comentario"))
+        assertEquals(AppResult.Failure(AppError.INVALID_INPUT), comments.addComment(requester, ticket.id, " x "))
+        assertEquals(AppResult.Success(Unit), comments.addComment(requester, "PNL-0001", "Comentario local"))
+        assertEquals(1, local.addCalls)
+    }
+
     private class FakeCommentApi : CommentApi {
         var offline = false
         var lastAuthorization: String? = null
@@ -147,13 +187,17 @@ class NetworkCommentRepositoryTest {
     private class FakeLocalComments : CommentRepository {
         var comments: List<Comment> = emptyList()
         var observeCalls = 0
+        var addCalls = 0
 
         override fun observeComments(actor: User, ticketId: String): Flow<List<Comment>> {
             observeCalls++
             return flowOf(comments.filter { it.ticketId == ticketId })
         }
 
-        override suspend fun addComment(actor: User, ticketId: String, text: String) = AppResult.Success(Unit)
+        override suspend fun addComment(actor: User, ticketId: String, text: String): AppResult<Unit> {
+            addCalls++
+            return AppResult.Success(Unit)
+        }
     }
 
     private class FakeTickets(private val ticket: Ticket) : TicketRepository {
