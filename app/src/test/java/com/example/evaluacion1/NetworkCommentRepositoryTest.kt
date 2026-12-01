@@ -57,7 +57,7 @@ class NetworkCommentRepositoryTest {
         assertTrue(comments.addComment(requester, ticket.id, "Revisión agendada") is AppResult.Success)
         assertEquals(Credentials.basic(requester.email, DemoAccounts.DEMO_PASSWORD), api.lastAuthorization)
 
-        val otherInstallationComments = comments.observeComments(operator, ticket.id).first()
+        val otherInstallationComments = comments.observeComments(operator, ticket.id).first { it.isNotEmpty() }
 
         assertEquals("Revisión agendada", otherInstallationComments.single().text)
         assertEquals(operator.email, api.lastAuthorizationEmail)

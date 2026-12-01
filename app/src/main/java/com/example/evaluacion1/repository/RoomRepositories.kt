@@ -69,7 +69,7 @@ class RoomTicketRepository(
                     category = draft.category,
                     priority = draft.priority,
                     status = TicketStatus.NEW,
-                    branch = draft.branch,
+                    branch = draft.branch.trim(),
                     requesterEmail = actor.email,
                     requesterName = actor.name,
                     assigneeEmail = null,

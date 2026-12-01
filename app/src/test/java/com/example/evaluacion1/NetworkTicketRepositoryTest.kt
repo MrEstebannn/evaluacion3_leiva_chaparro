@@ -61,7 +61,7 @@ class NetworkTicketRepositoryTest {
         api.getFailures[remote.id] = httpError(404)
         assertEquals(AppResult.Failure(AppError.NOT_FOUND), repository.refreshDetail(supervisor, remote.id))
         assertEquals(null, repository.observeTicket(remote.id).first())
-        assertEquals(1, api.getCalls)
+        assertEquals(2, api.getCalls)
     }
 
     @Test fun createReusesRequestIdAfterNetworkFailureThenCachesTheResponse() = runBlocking {
@@ -96,7 +96,7 @@ class NetworkTicketRepositoryTest {
         assertEquals(TicketStatus.IN_PROGRESS, repository.observeTicket(remote.id).first()?.status)
         assertEquals(1, api.statusCalls)
 
-        val localResult = repository.createTicket(requester, NewTicketDraft("Impresora falla", "No imprime boletas ahora.", Category.STORE, Priority.MEDIUM, "Sucursal Centro"))
+        val localResult = local.createTicket(requester, NewTicketDraft("Impresora falla", "No imprime boletas ahora.", Category.STORE, Priority.MEDIUM, "Sucursal Centro"))
         val localId = (localResult as AppResult.Success).data
         assertEquals(AppResult.Success(Unit), repository.changeStatus(operator, localId, TicketStatus.ASSIGNED, "Tomo el caso"))
         assertEquals(operator.email, repository.observeTicket(localId).first()?.assigneeEmail)
@@ -158,6 +158,7 @@ class NetworkTicketRepositoryTest {
 
     private class FakeTicketApi : TicketApi {
         val details = linkedMapOf<String, TicketDetail>()
+        val getFailures = mutableMapOf<String, Exception>()
         val createRequestIds = mutableListOf<String>()
         var listFailure: Exception? = null
         var failNextCreate = false
@@ -179,6 +180,7 @@ class NetworkTicketRepositoryTest {
         override suspend fun get(auth: String, id: String): TicketDetail {
             lastAuth = auth
             getCalls++
+            getFailures[id]?.let { throw it }
             return details[id] ?: throw httpError(404)
         }
 

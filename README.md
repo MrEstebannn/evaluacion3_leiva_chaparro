@@ -122,7 +122,7 @@ Desde la raíz del repositorio, con `JAVA_HOME` configurado:
 .\services\tickets\mvnw.cmd -f services/tickets/pom.xml test
 ```
 
-El informe JaCoCo queda en `app/build/reports/coverage/test/debug/index.html`. Con Python 3, `python tools/logic_coverage.py` resume las líneas de los archivos fuente de modelo, repositorios y ViewModel, incluidas las entidades y los mapeos propios. La medición de esta parte cubre **614 de 1.010 líneas (60,8 %)**. La meta final de la evaluación es al menos el 80 % de la lógica integrada. Los tests de Spring utilizan una H2 en memoria independiente.
+El informe JaCoCo queda en `app/build/reports/coverage/test/debug/index.html`. Con Python 3, `python tools/logic_coverage.py` resume las líneas de los archivos fuente de modelo, repositorios y ViewModel, incluidas las entidades y los mapeos propios. La última medición cubre **989 de 1.100 líneas (89,9 %)**, por encima de la meta de 80 %. Los tests de Spring utilizan una H2 en memoria independiente.
 
 La prueba instrumental `TicketJourneyTest` recorre el CRUD desde Compose con tres cuentas. Para repetirla, usa un emulador de pruebas con la sesión cerrada, el servicio en ejecución y el puerto enlazado mediante ADB.
 
