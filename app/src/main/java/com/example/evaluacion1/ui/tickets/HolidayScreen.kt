@@ -12,12 +12,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
+import com.example.evaluacion1.ui.theme.panalCardColors
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,6 +44,8 @@ fun HolidayScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = { Text("Feriados de Chile ${state.year}") },
@@ -102,7 +106,7 @@ private fun HolidayCard(holiday: PublicHolidayDto) {
         val parsed = requireNotNull(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(holiday.date))
         SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CL")).format(parsed)
     }.getOrDefault(holiday.date)
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = panalCardColors()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(dateLabel.replaceFirstChar { it.titlecase(Locale("es", "CL")) }, fontWeight = FontWeight.SemiBold)
             Text(holiday.localName, style = MaterialTheme.typography.titleMedium)

@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.example.evaluacion1.ui.navigation.AppNavHost
 import com.example.evaluacion1.ui.theme.Evaluacion1Theme
+import com.example.evaluacion1.ui.theme.PanalBackground
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -13,7 +14,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             Evaluacion1Theme {
-                AppNavHost()
+                PanalBackground { AppNavHost() }
             }
         }
     }
