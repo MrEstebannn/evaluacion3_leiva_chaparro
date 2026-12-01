@@ -22,6 +22,7 @@ import androidx.navigation.navArgument
 import com.example.evaluacion1.model.User
 import com.example.evaluacion1.ui.login.LoginScreen
 import com.example.evaluacion1.ui.tickets.CreateTicketScreen
+import com.example.evaluacion1.ui.tickets.HolidayScreen
 import com.example.evaluacion1.ui.tickets.TicketDetailScreen
 import com.example.evaluacion1.ui.tickets.TicketListScreen
 import com.example.evaluacion1.viewmodel.SessionState
@@ -30,6 +31,7 @@ import com.example.evaluacion1.viewmodel.SessionViewModel
 sealed class Screen(val route: String) {
     data object Tickets : Screen("tickets")
     data object Create : Screen("create_ticket")
+    data object Holidays : Screen("holidays")
     data object Detail : Screen("ticket/{ticketId}") {
         const val ARG_TICKET_ID = "ticketId"
         fun createRoute(ticketId: String) = "ticket/$ticketId"
@@ -73,8 +75,12 @@ private fun MainNavigation(user: User, onLogout: () -> Unit) {
                 user = user,
                 onOpenTicket = { navController.navigate(Screen.Detail.createRoute(it)) },
                 onCreateTicket = { navController.navigate(Screen.Create.route) },
+                onOpenHolidays = { navController.navigate(Screen.Holidays.route) },
                 onLogout = onLogout
             )
+        }
+        composable(Screen.Holidays.route) {
+            HolidayScreen(onBack = { navController.popBackStack() })
         }
         composable(Screen.Create.route) {
             CreateTicketScreen(

@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.LaunchedEffect
 import com.example.evaluacion1.ui.components.message
 import androidx.compose.material.icons.filled.Add
@@ -57,6 +58,7 @@ fun TicketListScreen(
     user: User,
     onOpenTicket: (String) -> Unit,
     onCreateTicket: () -> Unit,
+    onOpenHolidays: () -> Unit,
     onLogout: () -> Unit,
     viewModel: TicketListViewModel = viewModel(factory = TicketListViewModel.factory(user))
 ) {
@@ -80,6 +82,9 @@ fun TicketListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenHolidays) {
+                        Icon(Icons.Default.DateRange, contentDescription = "Ver feriados de Chile")
+                    }
                     IconButton(onClick = viewModel::refresh, enabled = !refreshing) {
                         Icon(Icons.Default.Refresh, contentDescription = "Actualizar solicitudes")
                     }

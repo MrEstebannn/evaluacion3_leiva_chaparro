@@ -34,6 +34,15 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105)**. Las su
 
    El servicio de comentarios requiere que el servicio de solicitudes esté activo. Si se ejecuta la app en un teléfono/emulador, enlaza ambos puertos con `adb reverse`.
 
+## Equipo y tecnologías
+
+| Integrante | Funciones principales | Tecnologías |
+|---|---|---|
+| Esteban Leiva (`MrEstebannn`) | Servicios REST de solicitudes y comentarios, persistencia, pruebas de flujo y documentación de ejecución. | Spring Boot, Spring JDBC, H2, JUnit. |
+| Catalina Chaparro (`catalinachaparro`) | Integración móvil de solicitudes/comentarios, API de feriados y cobertura unitaria. | Kotlin, Retrofit, Gson, Room, Coroutines, Jetpack Compose, JaCoCo. |
+
+Los roles resumen los commits publicados; ambos integrantes participaron en la integración final.
+
 ## Recorrido de solicitudes
 
 | Cuenta | Operación en la app | Resultado que puedes verificar |
@@ -59,7 +68,7 @@ Dirección base `http://127.0.0.1:8080`. La API usa HTTP Basic con las cuentas a
 | `PUT /api/tickets/{id}/status` | `{"status":"IN_PROGRESS","note":"Comienza la revisión"}`. El servicio valida la transición y los permisos. |
 | `DELETE /api/tickets/{id}` | Requiere administrador. Elimina también el historial en H2 y devuelve HTTP 204. |
 
-Los nombres de categoría, prioridad y estado están en `model/model.kt`. Retrofit transporta las solicitudes, Gson convierte JSON, Spring Boot expone los endpoints y Spring JDBC guarda el cambio y su entrada de historial en una transacción. Los comentarios de esta etapa se almacenan en Room.
+Los nombres de categoría, prioridad y estado están en `model/model.kt`. Retrofit transporta solicitudes y comentarios, Gson convierte JSON, Spring Boot expone los endpoints y Spring JDBC guarda solicitudes, historial y comentarios en H2. Room conserva la última lectura de solicitudes y los comentarios históricos locales `PNL-`; los comentarios de solicitudes `PS-` se guardan en el servicio remoto.
 
 ## Comentarios remotos
 
@@ -72,6 +81,37 @@ Los tickets remotos `PS-` consultan y publican comentarios en el microservicio S
 | `DELETE /api/tickets/{ticketId}/comments` | Limpia comentarios; reservado para administración. |
 
 La app configura el servicio mediante la propiedad Gradle `commentsUrl`, cuyo valor local por defecto es `http://127.0.0.1:8081/`. Si el POST falla por falta de conexión, la app muestra el error y conserva el texto para reintentar.
+
+## API externa: feriados de Chile
+
+Desde el ícono de calendario en la barra superior de la bandeja, la app abre el calendario de feriados del año actual. Los datos se consultan en Nager.Date mediante Retrofit y Gson; la pantalla muestra el nombre local, la fecha y si el feriado es nacional o regional. Se puede actualizar la consulta y reintentar cuando el servicio no está disponible.
+
+```text
+GET https://date.nager.at/api/v3/PublicHolidays/{year}/CL
+```
+
+El acceso está en **Bandeja de solicitudes → ícono de calendario**. No necesita un servicio propio encendido; el teléfono/emulador debe tener acceso a Internet.
+
+## Firma e instalación del APK release
+
+La llave privada de firma debe mantenerse fuera de GitHub. Configura estas propiedades Gradle en `~/.gradle/gradle.properties` (Linux/macOS) o `%USERPROFILE%\.gradle\gradle.properties` (Windows):
+
+```properties
+PANALSUITE_STORE_FILE=/ruta/local/panalsuite-release.jks
+PANALSUITE_STORE_PASSWORD=...
+PANALSUITE_KEY_ALIAS=...
+PANALSUITE_KEY_PASSWORD=...
+```
+
+Genera el APK desde la raíz con:
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+```
+
+El archivo queda en `app/build/outputs/apk/release/app-release.apk`. Comprueba la firma con `apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk` e instala con `adb install -r app/build/outputs/apk/release/app-release.apk`. Para probar solicitudes y comentarios, inicia ambos servicios y enlaza `8080` y `8081` con `adb reverse`; el calendario requiere Internet.
+
+Guarda capturas reales del APK instalado y de la verificación de firma en `docs/capturas-entrega/`. No captures ni subas la contraseña de la llave.
 
 ## Pruebas
 
@@ -98,6 +138,7 @@ La prueba instrumental `TicketJourneyTest` recorre el CRUD desde Compose con tre
 - Bandeja de solicitudes con búsqueda, filtros por estado y panel resumen (supervisor/gerencia).
 - Crear solicitud con formulario validado.
 - Detalle: cambio de estado con nota obligatoria, asignación de responsable, comentarios remotos para solicitudes `PS-` y comentarios locales para `PNL-`, e historial.
+- Calendario de feriados chilenos consultado desde la API externa Nager.Date mediante Retrofit.
 - Animaciones en navegación, lista y cambio de estado.
 
 ## Cuentas de prueba
@@ -112,33 +153,43 @@ Contraseña de todas: `Demo1234!`
 | Gerencia | gerencia@panalbit.test |
 | Administrador | admin@panalbit.test |
 
-## Diagramas de la Experiencia 2
+## Diagramas de la implementación actual
 
-Los siguientes diagramas documentan la entrega anterior. El equipo elaborará los diagramas finales de flujo y arquitectura después de integrar el servicio de comentarios y la API externa.
-
-### Arquitectura anterior
+### Arquitectura y datos
 
 ```mermaid
 flowchart LR
-    UI["ui (Compose screens)"] --> VM["viewmodel (StateFlow UiState)"]
-    VM --> REPO["repository (interfaces)"]
-    REPO --> MEM["In-memory data + Permissions"]
-    VM --> SESSION["SessionStore (DataStore)"]
-    UI --> NAV["Navigation Compose"]
+    UI["Android · Jetpack Compose\nLogin, bandeja, detalle, comentarios, feriados"] --> NAV["Navigation Compose"]
+    NAV --> VM["ViewModels\nStateFlow + Coroutines"]
+    VM --> REPO["Repositorios"]
+    REPO --> ROOM["Room\ncache de tickets + comentarios PNL-"]
+    VM --> DS["DataStore\nsesión"]
+    REPO -->|Retrofit + Gson · HTTP Basic| TICKETS["Spring Boot · tickets\n/api/tickets"]
+    REPO -->|Retrofit + Gson · HTTP Basic| COMMENTS["Spring Boot · comments\n/api/tickets/{id}/comments"]
+    TICKETS --> H2T["H2 · tickets + historial"]
+    COMMENTS --> H2C["H2 · comentarios"]
+    COMMENTS -->|consulta permisos y visibilidad| TICKETS
+    REPO -->|Retrofit + Gson · HTTPS| HOLIDAYS["Nager.Date API\nPublicHolidays/{year}/CL"]
 ```
 
-### Flujo de navegación anterior
+### Flujo de navegación y datos
 
 ```mermaid
 flowchart TD
-    START([Inicio de la app]) --> SESSION{¿Sesión guardada?}
-    SESSION -- No --> LOGIN[Login]
-    SESSION -- Sí --> LIST
-    LOGIN -- Credenciales válidas --> LIST[Bandeja de solicitudes]
-    LIST --> DETAIL[Detalle de solicitud]
-    LIST --> CREATE[Nueva solicitud]
-    CREATE -- Creada --> DETAIL
-    LIST -- Cerrar sesión --> LOGIN
+    START([Abrir app]) --> SESSION{¿Sesión guardada?}
+    SESSION -- No --> LOGIN[Login · cuenta de prueba]
+    SESSION -- Sí --> LIST[Bandeja · Retrofit tickets + Room cache]
+    LOGIN -- Ingresar --> LIST
+    LIST -->|crear PS-| CREATE[Formulario de solicitud]
+    CREATE -->|POST /api/tickets| TICKETS[Servicio tickets · H2]
+    TICKETS --> DETAIL[Detalle e historial]
+    LIST -->|abrir PS-| TICKETS
+    DETAIL -->|GET/POST comentarios| COMMENTS[Servicio comments · H2]
+    COMMENTS -->|autoriza visibilidad consultando tickets| TICKETS
+    DETAIL -->|PNL- antiguos| LOCAL[Room local]
+    LIST -->|ícono calendario| HOLIDAY[Calendario de feriados]
+    HOLIDAY -->|GET Nager.Date HTTPS| EXT[API externa]
+    LIST -->|cerrar sesión| LOGIN
 ```
 
 ### Flujo de estados de una solicitud

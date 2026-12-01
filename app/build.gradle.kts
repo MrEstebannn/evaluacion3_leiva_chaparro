@@ -24,9 +24,25 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        val storeFilePath = providers.gradleProperty("PANALSUITE_STORE_FILE").orNull
+        val storePasswordValue = providers.gradleProperty("PANALSUITE_STORE_PASSWORD").orNull
+        val keyAliasValue = providers.gradleProperty("PANALSUITE_KEY_ALIAS").orNull
+        val keyPasswordValue = providers.gradleProperty("PANALSUITE_KEY_PASSWORD").orNull
+        if (listOf(storeFilePath, storePasswordValue, keyAliasValue, keyPasswordValue).all { !it.isNullOrBlank() }) {
+            create("release") {
+                storeFile = file(requireNotNull(storeFilePath))
+                storePassword = requireNotNull(storePasswordValue)
+                keyAlias = requireNotNull(keyAliasValue)
+                keyPassword = requireNotNull(keyPasswordValue)
+            }
+        }
+    }
+
     buildTypes {
         debug { enableUnitTestCoverage = true }
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -40,6 +56,21 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val requestsRelease = allTasks.any {
+        it.path == ":app:assembleRelease" || it.path == ":app:bundleRelease"
+    }
+    val signingProperties = listOf(
+        "PANALSUITE_STORE_FILE",
+        "PANALSUITE_STORE_PASSWORD",
+        "PANALSUITE_KEY_ALIAS",
+        "PANALSUITE_KEY_PASSWORD"
+    )
+    if (requestsRelease && signingProperties.any { providers.gradleProperty(it).orNull.isNullOrBlank() }) {
+        throw GradleException("Release signing is not configured. Set PANALSUITE_STORE_FILE, PANALSUITE_STORE_PASSWORD, PANALSUITE_KEY_ALIAS and PANALSUITE_KEY_PASSWORD in your local Gradle properties.")
     }
 }
 
