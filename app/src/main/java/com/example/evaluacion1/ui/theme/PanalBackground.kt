@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import com.example.evaluacion1.R
 
 @Composable
@@ -23,8 +22,9 @@ fun PanalBackground(content: @Composable () -> Unit) {
     val dark = surface.luminance() < 0.5f
     val cat = painterResource(R.drawable.login_cat)
     Box(Modifier.fillMaxSize().drawWithCache {
-        val width = minOf(size.minDimension * 0.60f, 280.dp.toPx())
-        val stamp = Size(width, width * cat.intrinsicSize.height / cat.intrinsicSize.width)
+        val aspectRatio = cat.intrinsicSize.width / cat.intrinsicSize.height
+        val width = minOf(size.width, size.height * aspectRatio) * 0.94f
+        val stamp = Size(width, width / aspectRatio)
         val vignette = Brush.radialGradient(
             colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.36f else 0.13f)),
             center = Offset(size.width * 0.5f, size.height * 0.46f),
@@ -33,10 +33,7 @@ fun PanalBackground(content: @Composable () -> Unit) {
         val opacity = if (dark) 0.26f else 0.19f
         onDrawBehind {
             drawRect(surface)
-            translate(-width * 0.15f, (size.height - stamp.height) * 0.24f) {
-                with(cat) { draw(stamp, alpha = opacity) }
-            }
-            translate(size.width - width * 0.88f, (size.height - stamp.height) * 0.86f) {
+            translate((size.width - stamp.width) / 2f, (size.height - stamp.height) / 2f) {
                 with(cat) { draw(stamp, alpha = opacity) }
             }
             drawRect(vignette)
