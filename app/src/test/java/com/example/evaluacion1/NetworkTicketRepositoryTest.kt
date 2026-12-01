@@ -6,6 +6,7 @@ import com.example.evaluacion1.repository.local.toEntity
 import com.example.evaluacion1.repository.local.toModel
 import com.example.evaluacion1.repository.remote.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody
 import org.junit.Assert.assertEquals
@@ -71,14 +72,58 @@ class NetworkTicketRepositoryTest {
         val repository = NetworkTicketRepository(db, local, api)
         val draft = NewTicketDraft("Caja sin red", "La caja no puede conectarse.", Category.STORE, Priority.HIGH, "Sucursal Maipú")
 
-        assertEquals(AppResult.Failure(AppError.SERVICE_UNAVAILABLE), repository.createTicket(requester, draft))
-        val created = repository.createTicket(requester, draft)
-        assertTrue(created is AppResult.Success)
+        val id = (repository.createTicket(requester, draft) as AppResult.Success).data
+        assertEquals(LocalDelivery.PENDING, repository.observeTicket(id).first()?.localDelivery)
+        assertTrue(repository.observeTickets(operator).first().isEmpty())
+        val restarted = NetworkTicketRepository(db, local, api)
+        assertEquals(AppResult.Success(Unit), restarted.refreshDetail(requester, id))
+        assertEquals(0, api.getCalls)
+        assertEquals(AppResult.Success(Unit), restarted.refresh(requester))
+        assertEquals(AppResult.Success(Unit), restarted.retryCreate(id))
+        assertEquals(2, api.createRequestIds.size)
         assertEquals(api.createRequestIds.first(), api.createRequestIds.last())
-        val id = (created as AppResult.Success).data
+        assertEquals(null, repository.observeTicket(id).first()?.localDelivery)
         assertTrue(id.startsWith("PS-"))
         assertEquals(id, repository.observeTicket(id).first()?.id)
         assertEquals(1, repository.observeHistory(id).first().size)
+    }
+
+    @Test fun lostCreateResponseAndConcurrentRetriesDeliverOneTicket() = runBlocking {
+        val db = FakeLocalDatabase()
+        val local = RoomTicketRepository(db)
+        val api = FakeTicketApi().apply { loseCreateResponse = true }
+        val scheduled = mutableListOf<String>()
+        val repository = NetworkTicketRepository(db, local, api, scheduled::add)
+        val draft = NewTicketDraft("Corte de red", "Se interrumpió la conexión.", Category.STORE, Priority.HIGH, "Bodega")
+        val id = (repository.createTicket(requester, draft) as AppResult.Success).data
+        assertEquals(listOf(id), scheduled)
+        val restarted = NetworkTicketRepository(db, local, api, scheduled::add)
+        restarted.schedulePendingCreates()
+        assertEquals(listOf(id, id), scheduled)
+        kotlinx.coroutines.coroutineScope {
+            launch { restarted.retryCreate(id) }
+            launch { restarted.retryCreate(id) }
+        }
+        assertEquals(setOf(id), api.details.keys)
+        assertEquals(2, api.createRequestIds.size)
+        assertEquals(1, api.createRequestIds.distinct().size)
+        assertEquals(null, db.ticketDao().getById(id)?.localDelivery)
+    }
+
+    @Test fun rejectedQueuedCreateIsRetainedWithoutFurtherAutomaticAttempts() = runBlocking {
+        val db = FakeLocalDatabase()
+        val api = FakeTicketApi().apply { failNextCreate = true }
+        val repository = NetworkTicketRepository(db, RoomTicketRepository(db), api)
+        val draft = NewTicketDraft("Falla de red", "La terminal está sin red.", Category.STORE, Priority.HIGH, "Bodega")
+        assertEquals(AppResult.Failure(AppError.PERMISSION_DENIED), repository.createTicket(operator, draft))
+        val id = (repository.createTicket(requester, draft) as AppResult.Success).data
+        api.createFailure = httpError(403)
+        assertEquals(AppResult.Failure(AppError.PERMISSION_DENIED), repository.retryCreate(id))
+        assertEquals(LocalDelivery.REJECTED, db.ticketDao().getById(id)?.localDelivery)
+        assertTrue(db.ticketDao().pendingCreates().isEmpty())
+        assertTrue(repository.observeTickets(admin).first().isEmpty())
+        assertEquals(AppResult.Success(Unit), repository.retryCreate(id))
+        assertEquals(2, api.createRequestIds.size)
     }
 
     @Test fun remoteMutationsUseApiAndLegacyMutationsDelegateToRoom() = runBlocking {
@@ -161,6 +206,8 @@ class NetworkTicketRepositoryTest {
         val getFailures = mutableMapOf<String, Exception>()
         val createRequestIds = mutableListOf<String>()
         var listFailure: Exception? = null
+        var createFailure: Exception? = null
+        var loseCreateResponse = false
         var failNextCreate = false
         var deleteFailure: Exception? = null
         var lastAuth: String? = null
@@ -187,6 +234,7 @@ class NetworkTicketRepositoryTest {
         override suspend fun create(auth: String, draft: CreateTicketRequest): TicketDetail {
             lastAuth = auth
             createRequestIds += draft.requestId
+            createFailure?.let { throw it }
             if (failNextCreate) {
                 failNextCreate = false
                 throw IOException("temporarily offline")
@@ -196,6 +244,10 @@ class NetworkTicketRepositoryTest {
                 draft.branch, "solicitante@panalbit.test", "Sofía", null, null, 2_000L, 2_000L)
             val detail = TicketDetail(ticket, listOf(HistoryEntry(0, id, "Sofía", HistoryType.CREATED, "", null, 2_000L)))
             details[id] = detail
+            if (loseCreateResponse) {
+                loseCreateResponse = false
+                throw IOException("Response lost after commit")
+            }
             return detail
         }
 

@@ -5,6 +5,8 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles (DSY1105)**. Las su
 ## Ejecutar la Evaluación 3
 
 1. Abre la raíz del repositorio en Android Studio. Usa Android SDK 37 y el JDK incluido con Android Studio para Gradle. El servicio requiere Java 17 o superior. Los wrappers descargan sus dependencias la primera vez.
+   En Windows, conecta el teléfono con depuración USB y ejecuta `.\tools\Conectar-PanalSuite.ps1` desde PowerShell en la raíz. El script inicia ambos servicios locales y enlaza los puertos del dispositivo. Si hay varios dispositivos, indica `-Serial SERIAL`. Repite el comando al reconectar el cable. Los pasos manuales equivalentes se indican a continuación.
+
 2. Desde la raíz, abre una terminal PowerShell y levanta Spring Boot. Deja la terminal abierta.
 
    ```powershell
@@ -53,7 +55,7 @@ Los roles resumen los commits publicados; ambos integrantes participaron en la i
 | Cualquier usuario con acceso al detalle | Compartir resumen | Android abre el selector con el código breve, título, estado y sucursal. |
 | Administrador · Andrea | Abrir el registro → Eliminar solicitud → confirmar | Vuelve a la bandeja. Al actualizar desde otra cuenta, el registro desaparece. |
 
-Usa la flecha de regreso y **Cerrar sesión** para cambiar de cuenta. La bandeja se actualiza al entrar y al pulsar **Actualizar solicitudes**. El detalle consulta también el historial. Room guarda la última lectura para consultarla sin conexión y DataStore conserva la sesión. Las escrituras de solicitudes remotas necesitan respuesta del servicio. Los registros locales de instalaciones anteriores conservan su identificador `PNL-` y aparecen con la marca **Local**. Los registros remotos usan el identificador completo `PS-<UUID>` en la API y un código corto en pantalla.
+Usa la flecha de regreso y **Cerrar sesión** para cambiar de cuenta. La bandeja se actualiza al entrar y al pulsar **Actualizar solicitudes**. El detalle consulta también el historial. Room guarda la última lectura para consultarla sin conexión y DataStore conserva la sesión. Al crear una solicitud, Room guarda el formulario en el teléfono con un identificador único. Si el servidor está apagado o el teléfono está desconectado, el solicitante la ve como **Pendiente de envío**. WorkManager vuelve a intentar el envío en segundo plano, incluso al reabrir la app. Al volver a enlazar el teléfono con el servidor, también se puede pulsar **Actualizar solicitudes** para enviar de inmediato. Los reintentos usan el mismo identificador para evitar duplicados. Al confirmarse, los usuarios autorizados pueden consultar y comentar la solicitud. La asignación, los cambios de estado y los comentarios remotos requieren conexión. Los registros locales de instalaciones anteriores conservan su identificador `PNL-` y aparecen con la marca **Local**. Los registros remotos usan el identificador completo `PS-<UUID>` en la API y un código corto en pantalla.
 
 ## Contrato del servicio propio
 
@@ -122,7 +124,7 @@ Desde la raíz del repositorio, con `JAVA_HOME` configurado:
 .\services\tickets\mvnw.cmd -f services/tickets/pom.xml test
 ```
 
-El informe JaCoCo queda en `app/build/reports/coverage/test/debug/index.html`. Con Python 3, `python tools/logic_coverage.py` resume las líneas de los archivos fuente de modelo, repositorios y ViewModel, incluidas las entidades y los mapeos propios. La última medición cubre **989 de 1.100 líneas (89,9 %)**, por encima de la meta de 80 %. Los tests de Spring utilizan una H2 en memoria independiente.
+El informe JaCoCo queda en `app/build/reports/coverage/test/debug/index.html`. Con Python 3, `python tools/logic_coverage.py` resume las líneas de los archivos fuente de modelo, repositorios y ViewModel, incluidas las entidades y los mapeos propios. La última medición cubre **1.026 de 1.162 líneas (88,3 %)**, por encima de la meta de 80 %. Los tests de Spring utilizan una H2 en memoria independiente.
 
 La prueba instrumental `TicketJourneyTest` recorre el CRUD desde Compose con tres cuentas. Para repetirla, usa un emulador de pruebas con la sesión cerrada, el servicio en ejecución y el puerto enlazado mediante ADB.
 
@@ -162,8 +164,9 @@ flowchart LR
     UI["Android · Jetpack Compose\nLogin, bandeja, detalle, comentarios, feriados"] --> NAV["Navigation Compose"]
     NAV --> VM["ViewModels\nStateFlow + Coroutines"]
     VM --> REPO["Repositorios"]
-    REPO --> ROOM["Room\ncache de tickets + comentarios PNL-"]
+    REPO --> ROOM["Room\ncaché y solicitudes pendientes + comentarios PNL-"]
     VM --> DS["DataStore\nsesión"]
+    WORK["WorkManager · reintenta envíos pendientes"] --> REPO
     REPO -->|Retrofit + Gson · HTTP Basic| TICKETS["Spring Boot · tickets\n/api/tickets"]
     REPO -->|Retrofit + Gson · HTTP Basic| COMMENTS["Spring Boot · comments\n/api/tickets/{id}/comments"]
     TICKETS --> H2T["H2 · tickets + historial"]
@@ -181,7 +184,8 @@ flowchart TD
     SESSION -- Sí --> LIST[Bandeja · Retrofit tickets + Room cache]
     LOGIN -- Ingresar --> LIST
     LIST -->|crear PS-| CREATE[Formulario de solicitud]
-    CREATE -->|POST /api/tickets| TICKETS[Servicio tickets · H2]
+    CREATE --> PENDING["Room · solicitud pendiente"]
+    PENDING -->|POST /api/tickets con el mismo identificador| TICKETS[Servicio tickets · H2]
     TICKETS --> DETAIL[Detalle e historial]
     LIST -->|abrir PS-| TICKETS
     DETAIL -->|GET/POST comentarios| COMMENTS[Servicio comments · H2]

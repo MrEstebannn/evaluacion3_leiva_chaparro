@@ -3,6 +3,7 @@ package com.example.evaluacion1.repository.local
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.evaluacion1.model.LocalDelivery
 import com.example.evaluacion1.model.Category
 import com.example.evaluacion1.model.Comment
 import com.example.evaluacion1.model.HistoryEntry
@@ -25,7 +26,8 @@ data class TicketEntity(
     val assigneeEmail: String?,
     val assigneeName: String?,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val localDelivery: LocalDelivery? = null
 )
 
 @Entity(tableName = "comments", indices = [Index(value = ["ticketId"])])
@@ -62,7 +64,8 @@ fun Ticket.toEntity() = TicketEntity(
     assigneeEmail = assigneeEmail,
     assigneeName = assigneeName,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    localDelivery = localDelivery
 )
 
 fun TicketEntity.toModel() = Ticket(
@@ -78,7 +81,8 @@ fun TicketEntity.toModel() = Ticket(
     assigneeEmail = assigneeEmail,
     assigneeName = assigneeName,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    localDelivery = localDelivery
 )
 
 fun CommentEntity.toModel() = Comment(

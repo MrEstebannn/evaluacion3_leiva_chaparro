@@ -47,6 +47,7 @@ import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Delete
+import com.example.evaluacion1.model.LocalDelivery
 import com.example.evaluacion1.model.Role
 import com.example.evaluacion1.model.displayCode
 import com.example.evaluacion1.viewmodel.DetailMessage
@@ -228,6 +229,15 @@ private fun DetailContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "header") { HeaderCard(ticket) }
+        when (ticket.localDelivery) {
+            LocalDelivery.PENDING -> item {
+                Text("Guardada en este teléfono. Se enviará automáticamente cuando el servidor esté disponible.")
+            }
+            LocalDelivery.REJECTED -> item {
+                Text("El servidor rechazó esta solicitud. Puedes revisar sus datos y crear una nueva.")
+            }
+            null -> Unit
+        }
 
         if (state.availableStatuses.isNotEmpty() || state.canAssign) {
             item(key = "actions") {

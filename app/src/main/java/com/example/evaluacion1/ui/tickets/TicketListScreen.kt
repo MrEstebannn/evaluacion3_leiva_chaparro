@@ -15,7 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import com.example.evaluacion1.ui.components.message
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.evaluacion1.model.Ticket
+import com.example.evaluacion1.repository.AppError
 import com.example.evaluacion1.model.displayCode
 import com.example.evaluacion1.model.TicketStatus
 import com.example.evaluacion1.model.User
@@ -66,7 +68,7 @@ fun TicketListScreen(
 
     val refreshError by viewModel.refreshError.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
-    LaunchedEffect(user.email) { viewModel.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
     Scaffold(
         topBar = {
@@ -111,7 +113,10 @@ fun TicketListScreen(
         ) {
             refreshError?.let { error ->
                 item(key = "sync-error") {
-                    Text(error.message() + " Se muestran los datos guardados.", color = MaterialTheme.colorScheme.error)
+                    val message = if (error == AppError.SERVICE_UNAVAILABLE && state.canCreate) {
+                        "La última actualización fue sin conexión. Puedes crear solicitudes y se enviarán al reconectar."
+                    } else error.message() + " Se muestran los datos guardados."
+                    Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (state.showSummary) {

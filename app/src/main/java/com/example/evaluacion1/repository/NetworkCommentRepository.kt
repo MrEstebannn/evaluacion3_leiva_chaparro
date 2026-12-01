@@ -29,6 +29,10 @@ class NetworkCommentRepository(
         return flow {
             emit(emptyList())
             while (currentCoroutineContext().isActive) {
+                if (tickets.observeTicket(ticketId).first()?.localDelivery != null) {
+                    delay(pollIntervalMillis)
+                    continue
+                }
                 when (val result = serviceCall { api.list(auth(actor), ticketId) }) {
                     is AppResult.Success -> emit(result.data)
                     is AppResult.Failure -> Unit // Keep the last visible list; the composer reports send failures.

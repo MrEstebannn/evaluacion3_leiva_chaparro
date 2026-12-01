@@ -32,6 +32,8 @@ data class User(
     val active: Boolean = true
 )
 
+enum class LocalDelivery { PENDING, REJECTED }
+
 data class Ticket(
     val id: String,
     val title: String,
@@ -45,7 +47,8 @@ data class Ticket(
     val assigneeEmail: String?,
     val assigneeName: String?,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val localDelivery: LocalDelivery? = null
 )
 
 data class NewTicketDraft(
@@ -75,4 +78,8 @@ data class HistoryEntry(
     val createdAt: Long
 )
 fun Ticket.displayCode(): String =
-    if (id.startsWith("PS-")) id.take(11).uppercase() else "$id · Local"
+    when (localDelivery) {
+        LocalDelivery.PENDING -> "Pendiente de envío"
+        LocalDelivery.REJECTED -> "Envío rechazado"
+        null -> if (id.startsWith("PS-")) id.take(11).uppercase() else "$id · Local"
+    }

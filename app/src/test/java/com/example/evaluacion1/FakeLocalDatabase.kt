@@ -16,6 +16,7 @@ internal class FakeLocalDatabase : LocalDatabase {
         override fun observeById(id: String): Flow<TicketEntity?> = ticketRows.map { rows -> rows.firstOrNull { it.id == id } }
         override suspend fun getById(id: String): TicketEntity? = ticketRows.value.firstOrNull { it.id == id }
         override suspend fun lastId(): String? = ticketRows.value.maxOfOrNull { it.id }
+        override suspend fun pendingCreates() = ticketRows.value.filter { it.localDelivery == com.example.evaluacion1.model.LocalDelivery.PENDING }
         override suspend fun count(): Int = ticketRows.value.size
         override suspend fun upsert(ticket: TicketEntity) { put(ticket) }
         override suspend fun upsertAll(tickets: List<TicketEntity>) { tickets.forEach { put(it) } }

@@ -23,6 +23,9 @@ interface TicketDao {
     @Query("SELECT id FROM tickets ORDER BY id DESC LIMIT 1")
     suspend fun lastId(): String?
 
+    @Query("SELECT * FROM tickets WHERE localDelivery = 'PENDING' ORDER BY createdAt, id")
+    suspend fun pendingCreates(): List<TicketEntity>
+
     @Query("SELECT COUNT(*) FROM tickets")
     suspend fun count(): Int
 

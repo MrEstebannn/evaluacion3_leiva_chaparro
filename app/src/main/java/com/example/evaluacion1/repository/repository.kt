@@ -68,10 +68,13 @@ object Permissions {
     fun has(role: Role, capability: Capability): Boolean =
         matrix[role].orEmpty().contains(capability)
 
-    fun canView(user: User, ticket: Ticket): Boolean = when (user.role) {
-        Role.REQUESTER -> ticket.requesterEmail == user.email
-        Role.OPERATOR -> ticket.assigneeEmail == null || ticket.assigneeEmail == user.email
-        else -> has(user.role, Capability.VIEW_ALL_TICKETS)
+    fun canView(user: User, ticket: Ticket): Boolean {
+        if (ticket.localDelivery != null) return user.email == ticket.requesterEmail
+        return when (user.role) {
+            Role.REQUESTER -> ticket.requesterEmail == user.email
+            Role.OPERATOR -> ticket.assigneeEmail == null || ticket.assigneeEmail == user.email
+            else -> has(user.role, Capability.VIEW_ALL_TICKETS)
+        }
     }
 
     fun availableStatuses(user: User, ticket: Ticket): List<TicketStatus> {
@@ -89,7 +92,7 @@ object Permissions {
         has(user.role, Capability.ASSIGN_TICKET) && ticket.status.isOpen
 
     fun canComment(user: User, ticket: Ticket): Boolean =
-        has(user.role, Capability.COMMENT) && canView(user, ticket)
+        ticket.localDelivery == null && has(user.role, Capability.COMMENT) && canView(user, ticket)
 }
 
 data class DemoAccount(val user: User, val passwordHash: String)
@@ -438,12 +441,15 @@ class InMemoryCommentRepository(
 
 object RepositoryProvider {
     private lateinit var database: AppDatabase
+    private lateinit var appContext: Context
 
     private val roomTickets: RoomTicketRepository by lazy { RoomTicketRepository(database) }
 
     val auth: AuthRepository by lazy { InMemoryAuthRepository() }
     val tickets by lazy {
-        NetworkTicketRepository(database, roomTickets, com.example.evaluacion1.repository.remote.TicketApi.create())
+        NetworkTicketRepository(database, roomTickets, com.example.evaluacion1.repository.remote.TicketApi.create()) { id ->
+            TicketUploadWorker.enqueue(appContext, id)
+        }
     }
     val comments: CommentRepository by lazy {
         NetworkCommentRepository(
@@ -456,6 +462,7 @@ object RepositoryProvider {
     /** Called once from the Application class, before any screen uses the repositories. */
     fun init(context: Context) {
         if (::database.isInitialized) return
-        database = AppDatabase.create(context)
+        appContext = context.applicationContext
+        database = AppDatabase.create(appContext)
     }
 }
